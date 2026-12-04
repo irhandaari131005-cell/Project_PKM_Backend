@@ -188,8 +188,9 @@ final class ChangePasswordTest extends CIUnitTestCase
         $input['username'] = 'not_registered';
 
         $response = $this->jsonPatch('/api/change_password', json_encode($input, JSON_THROW_ON_ERROR));
-        $response->assertStatus(404);
-        $response->assertJSONFragment(['status' => 404]);
+        // Sama persis dengan password lama salah agar keberadaan username tidak bocor.
+        $response->assertStatus(401);
+        $response->assertJSONExact(['status' => 401, 'message' => 'Username atau password lama salah.']);
         $this->assertSame($this->originalUsers, $this->users());
     }
 

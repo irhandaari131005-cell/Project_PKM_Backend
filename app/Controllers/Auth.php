@@ -19,6 +19,13 @@ class Auth extends BaseController
     private const MAX_PASSWORD_FAILURES = 5;
     private const PASSWORD_FAILURE_WINDOW = 300;
 
+    /** Pesan sama untuk username tidak ada & password salah, agar keberadaan username tidak bocor. */
+    private const INVALID_CREDENTIALS = 'Username/password salah';
+    private const INVALID_OLD_CREDENTIALS = 'Username atau password lama salah.';
+
+    /** Hash bcrypt tiruan: diverifikasi saat username tidak ada supaya waktu respons setara. */
+    private const DUMMY_HASH = '$2y$12$2M/kqDil97TKq3I9e2GeYOJLoXW4VYE4c/VX5sPhVnTLXhEiFyAF6';
+
     /** Pesan validasi registrasi ditampilkan langsung di bawah field form, jadi pakai bahasa Indonesia. */
     private const REGISTER_MESSAGES = [
         'nama' => [
@@ -145,7 +152,18 @@ class Auth extends BaseController
                 ]);
             }
 
-            $now = (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m-d H:i:s');
+            // Akun guru punya hak tulis penuh (termasuk melihat SN semua orang), jadi tidak boleh
+            // dibuat bebas oleh siapa saja. Tanpa sesi guru, registrasi guru hanya boleh untuk
+            // mengklaim data guru yang sudah ditambahkan sekolah, atau akun guru pertama (instalasi baru).
+            if ($input['type'] === 'guru' && $claim === null && ! $this->sessionIsGuru() && $this->guruAccountExists()) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'status' => 403,
+                    'message' => 'Pendaftaran akun guru memerlukan data guru dari sekolah.',
+                    'errors' => ['sn' => 'SN ini belum terdaftar di Data Guru. Minta guru/admin menambahkan data Anda terlebih dahulu, lalu daftar dengan SN yang sama.'],
+                ]);
+            }
+
+            $now =(new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m-d H:i:s');
             $profile = [
                 'sn' => $input['sn'],
                 'type' => $input['type'],
@@ -285,20 +303,12 @@ class Auth extends BaseController
             }
 
             $user = $this->m_user->where('username', $username)->first();
-            if ($user === null) {
+            if (! $this->credentialsValid($user, $password)) {
                 $this->recordPasswordFailure($failureKey);
 
                 return $this->response->setStatusCode(400)->setJSON([
                     'status' => 400,
-                    'message' => 'User tidak ditemukan',
-                ]);
-            }
-            if (! password_verify($password, $user['password'])) {
-                $this->recordPasswordFailure($failureKey);
-
-                return $this->response->setStatusCode(400)->setJSON([
-                    'status' => 400,
-                    'message' => 'Username/password salah',
+                    'message' => self::INVALID_CREDENTIALS,
                 ]);
             }
 
@@ -447,15 +457,10 @@ class Auth extends BaseController
             }
 
             $user = $this->m_user->where('username', $username)->first();
-            if ($user === null) {
+            if (! $this->credentialsValid($user, $oldPassword)) {
                 $this->recordPasswordFailure($failureKey);
 
-                return $this->passwordResponse(404, 'User belum terdaftar.');
-            }
-            if (! password_verify($oldPassword, $user['password'])) {
-                $this->recordPasswordFailure($failureKey);
-
-                return $this->passwordResponse(401, 'Password lama salah.');
+                return $this->passwordResponse(401, self::INVALID_OLD_CREDENTIALS);
             }
             cache()->delete($failureKey);
 
@@ -532,6 +537,28 @@ class Auth extends BaseController
         $this->response->setHeader('Retry-After', (string) self::PASSWORD_FAILURE_WINDOW);
 
         return $this->passwordResponse(429, $message);
+    }
+
+    /** Selalu menjalankan password_verify (hash tiruan bila akun tidak ada) agar waktunya setara. */
+    private function credentialsValid(?array $user, string $password): bool
+    {
+        $hash = $user['password'] ?? null;
+        $verified = password_verify($password, is_string($hash) ? $hash : self::DUMMY_HASH);
+
+        return $user !== null && is_string($hash) && $verified;
+    }
+
+    /** ApiAccessFilter sudah memvalidasi sesi; sesi tidak valid tidak menyisakan auth_user. */
+    private function sessionIsGuru(): bool
+    {
+        $user = session()->get('auth_user');
+
+        return is_array($user) && ($user['type'] ?? null) === 'guru';
+    }
+
+    private function guruAccountExists(): bool
+    {
+        return (new M_users())->where('type', 'guru')->countAllResults() > 0;
     }
 
     /** @return array<string, string> */

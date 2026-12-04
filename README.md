@@ -22,9 +22,13 @@ field yang sama:
 ```
 
 Untuk registrasi guru, ganti `type` menjadi `guru` dan hapus `id_kelas`.
-Registrasi siswa dan guru tetap publik. Sesi siswa yang sudah login tidak boleh
-membuat akun lain; request register pada sesi siswa mendapat HTTP 403. Guru yang
-sudah login boleh mendaftarkan akun tanpa mengganti identitas sesinya sendiri.
+Registrasi siswa tetap publik. Registrasi guru tanpa login **hanya** diterima bila
+SN cocok dengan data di Data Guru yang belum punya akun (ditambahkan guru lewat
+`POST /api/data_guru`), atau bila belum ada satu pun akun guru (instalasi baru).
+Selain itu pengunjung anonim mendapat HTTP 403 dengan `errors.sn`, karena akun
+guru punya hak tulis penuh dan dapat melihat SN semua siswa/guru. Sesi siswa yang
+sudah login tidak boleh membuat akun lain (HTTP 403). Guru yang sudah login boleh
+mendaftarkan akun siswa/guru tanpa mengganti identitas sesinya sendiri.
 Registrasi siswa wajib memilih kelas yang tersedia melalui `GET /api/data_kelas`.
 Kirim `id_kelas` sebagai ID bilangan bulat positif atau string angka; backend
 memvalidasi bahwa kelas tersebut terdaftar dan menyimpannya di `siswa.id_kelas`.
@@ -105,8 +109,7 @@ dapat mengganti role akun. Respons sukses memakai HTTP 200:
 
 | Kondisi | HTTP | Pesan |
 | --- | --- | --- |
-| Username belum terdaftar, termasuk jika kedua kredensial salah | 400 | `User tidak ditemukan` |
-| Username terdaftar tetapi password salah | 400 | `Username/password salah` |
+| Username belum terdaftar atau password salah (pesan sengaja sama agar keberadaan username tidak bocor) | 400 | `Username/password salah` |
 | Username/password kosong atau bukan string | 400 | `Username dan password wajib diisi sebagai teks.` |
 | Type kosong, bukan string, atau selain siswa/guru | 422 | `Pilih jenis akun siswa atau guru.` |
 | Password benar tetapi pilihan jenis akun berbeda dengan akun terdaftar | 403 | `Jenis akun tidak sesuai dengan akun yang terdaftar.` |
@@ -236,9 +239,8 @@ penghubung; SN saja tidak lagi cukup untuk menulis absensi.
 
 Endpoint autentikasi (`login`, `logout`, `change_password`, `forgot_password`)
 dan daftar kelas untuk register tetap tersedia. Ganti/reset password tetap
-memerlukan kredensial akun yang diubah. Registrasi publik guru diizinkan
-sesuai kebijakan aplikasi, sehingga siapa pun yang mendaftar sebagai guru
-mendapat akses guru setelah login.
+memerlukan kredensial akun yang diubah. Registrasi guru anonim hanya untuk
+mengklaim data guru yang sudah ditambahkan sekolah (lihat bagian register).
 
 Frontend aktif `../PKM1` memakai profil hasil `/api/me` untuk membatasi tombol
 tambah/edit/hapus, navigasi guru dan scan, serta label role. Siswa dapat melihat
@@ -330,7 +332,8 @@ karakter null. Password tidak dipangkas spasinya.
 Respons berhasil kedua alur adalah HTTP 200 dengan
 `{"status":200,"message":"Password berhasil diubah."}`. Input tidak valid
 mendapat 400 dan kegagalan penyimpanan 500. Pada `/api/change_password`,
-password lama salah mendapat 401 dan akun belum terdaftar 404. Hanya hash
+username tidak terdaftar maupun password lama salah sama-sama mendapat 401
+`Username atau password lama salah.` Hanya hash
 password dan `update_date` (WIB) milik akun tersebut yang diperbarui berdasarkan
 `id_user`. Tidak perlu membuat tabel `forgot_password`; model `M_forgot`
 mengikuti model `M_users`.

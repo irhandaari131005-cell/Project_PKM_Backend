@@ -152,7 +152,10 @@ final class AuthorizationTest extends CIUnitTestCase
     public function testAnonymousCannotWriteAttendance(string $route): void
     {
         if ($route === '/api/register') {
-            $this->post($route, $this->registration('guru'))->assertStatus(201);
+            // Akun guru sudah ada: pengunjung anonim tidak boleh membuat akun guru baru.
+            $before = $this->snapshot();
+            $this->post($route, $this->registration('guru'))->assertStatus(403);
+            $this->assertSame($before, $this->snapshot());
             return;
         }
         $before = $this->snapshot();
@@ -242,8 +245,32 @@ final class AuthorizationTest extends CIUnitTestCase
         $this->post('/api/absensi/check-out', ['id_absensi' => $this->uuid(11)])->assertStatus(409);
     }
 
-    public function testPublicTeacherRegistrationStillRequiresMatchingLoginRole(): void
+    public function testAnonymousTeacherRegistrationIsRejectedOnceATeacherExists(): void
     {
+        $before = $this->snapshot();
+        $result = $this->post('/api/register', $this->registration('guru'));
+        $result->assertStatus(403);
+        $this->assertArrayHasKey('sn', json_decode($result->getJSON(), true)['errors']);
+        $this->assertSame($before, $this->snapshot());
+        // Siswa tetap boleh mendaftar sendiri.
+        $this->post('/api/register', $this->registration('siswa'))->assertStatus(201);
+    }
+
+    public function testLoggedInTeacherCanRegisterAnotherTeacher(): void
+    {
+        $this->asUser(3);
+        $this->post('/api/register', $this->registration('guru'))->assertStatus(201);
+        $this->assertSame($this->uuid(3), session()->get('auth_user')['id_user']);
+        $this->assertSame('guru', $this->isolatedDatabase->table('users')->where('username', 'new_user')
+            ->get()->getRowArray()['type']);
+    }
+
+    public function testClaimedTeacherRegistrationStillRequiresMatchingLoginRole(): void
+    {
+        // Data guru tanpa akun yang ditambahkan sekolah boleh diklaim pengunjung anonim dengan SN yang sama.
+        $this->isolatedDatabase->table('guru')->insert([
+            'id_user' => $this->uuid(50), 'nama' => 'Guru Dari Sekolah', 'sn' => '00999999', 'type' => 'guru', 'status' => 'ACTIVE',
+        ]);
         $this->post('/api/register', $this->registration('guru'))->assertStatus(201);
         $this->assertNull(session()->get('auth_user'));
         $this->post('/api/login', ['username' => 'new_user', 'password' => 'Password123!', 'type' => 'siswa'])
@@ -267,9 +294,10 @@ final class AuthorizationTest extends CIUnitTestCase
     public function testUnknownDatabaseRoleAndForgedSessionRoleCannotAuthorize(): void
     {
         $this->asUser(1);
-        // Role sesi palsu tidak memberi hak guru: sesi dibuang dan request diperlakukan anonim.
+        // Role sesi palsu tidak memberi hak guru: sesi dibuang dan request diperlakukan anonim,
+        // sehingga tidak bisa dipakai membuat akun guru baru.
         $this->withSession(['auth_user' => ['id_user' => $this->uuid(1), 'type' => 'guru']])
-            ->post('/api/register', $this->registration('guru'))->assertStatus(201);
+            ->post('/api/register', $this->registration('guru'))->assertStatus(403);
         $this->assertNull(session()->get('auth_user'));
         $this->isolatedDatabase->table('users')->where('id_user', $this->uuid(1))->update(['type' => 'admin']);
         $this->withSession()->post('/api/login', [
