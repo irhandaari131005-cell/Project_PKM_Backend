@@ -156,8 +156,9 @@ final class LoginTest extends CIUnitTestCase
     public static function incorrectCredentials(): array
     {
         return [
-            'unknown username' => ['unknown', 'Password123!', 'User tidak ditemukan'],
-            'both wrong' => ['unknown', 'WrongPassword!', 'User tidak ditemukan'],
+            // Pesan sama dengan password salah agar keberadaan username tidak bocor.
+            'unknown username' => ['unknown', 'Password123!', 'Username/password salah'],
+            'both wrong' => ['unknown', 'WrongPassword!', 'Username/password salah'],
             'wrong password' => ['siswa_baru', 'WrongPassword!', 'Username/password salah'],
             'another user password' => ['siswa_baru', '  PasswordGuru123!  ', 'Username/password salah'],
             'case-sensitive password' => ['siswa_baru', 'password123!', 'Username/password salah'],
