@@ -1,0 +1,20 @@
+# Pengaman untuk shared hosting. Cara yang disarankan: document root (sub)domain diarahkan
+# ke folder public/. Jika hosting memaksa document root ke folder project ini, aturan di bawah
+# meneruskan semua request ke public/ dan menolak akses langsung ke .env, app/, vendor/, writable/, dll.
+
+Options -Indexes
+
+<FilesMatch "^\.|\.(env|sql|md|lock|json|xml|dist|sh|ps1)$|^(spark|builds|preload\.php|LICENSE)$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Biarkan validasi SSL otomatis cPanel (AutoSSL/Let's Encrypt) tetap berjalan.
+    RewriteRule ^\.well-known/ - [L]
+    RewriteRule ^(?!public/)(.*)$ public/$1 [L]
+</IfModule>
+
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>
