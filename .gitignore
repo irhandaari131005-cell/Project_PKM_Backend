@@ -135,3 +135,6 @@ _modules/*
 !/public/uploads/profil/
 /public/uploads/profil/*
 !/public/uploads/profil/.gitkeep
+
+# Paket deploy hasil deploy/build.sh
+/dist/

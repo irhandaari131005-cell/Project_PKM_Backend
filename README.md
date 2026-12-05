@@ -1,5 +1,8 @@
 # PKM Backend
 
+> **Deploy ke shared hosting/cPanel:** lihat [`deploy/DEPLOY.md`](deploy/DEPLOY.md).
+> Origin frontend diatur lewat `CORS_ALLOWED_ORIGINS` di `.env` (default: localhost untuk development).
+
 ## API register siswa dan guru
 
 `POST /api/register` menyimpan akun login ke tabel `users`, termasuk `sn` dan
