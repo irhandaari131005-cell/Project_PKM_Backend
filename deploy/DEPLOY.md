@@ -20,6 +20,11 @@ cPanel → **Select PHP Version** / **MultiPHP Manager** → pilih **8.2+**; akt
 2. **Add User To Database** → centang **ALL PRIVILEGES**.
 3. cPanel → **phpMyAdmin** → pilih database tadi → tab **Import** → upload `schema.sql` → **Go**.
    Harus muncul 9 tabel: absensi, ekstrakurikuler, ekstrakurikuler_foto, guru, jadwal, kelas, migrations, siswa, users.
+   Bila muncul `#1005 ... errno: 150 "Foreign key constraint is incorrectly formed"`, pastikan `schema.sql`
+   hasil `dump-schema.php` terbaru (tabel induk dibuat lebih dulu), lalu matikan **Enable foreign key checks**
+   di halaman Import dan ulangi ke database yang masih kosong.
+4. **Add User To Database** harus dilakukan (centang ALL PRIVILEGES). User yang hanya dibuat tanpa
+   ditambahkan ke database membuat backend error 500 `Access denied`.
 
 ## 3. Upload kode
 1. cPanel → **File Manager** → buka folder home (sejajar `public_html`, **bukan di dalamnya**).

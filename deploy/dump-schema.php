@@ -34,6 +34,36 @@ foreach ($db->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'") as $row)
 }
 sort($tables);
 
+// Urutkan agar tabel induk dibuat sebelum tabel yang mereferensikannya. phpMyAdmin di sebagian
+// hosting tidak menghormati SET FOREIGN_KEY_CHECKS = 0, sehingga urutan alfabet gagal (errno 150).
+$parents = array_fill_keys($tables, []);
+$fk = $db->query(
+    'SELECT TABLE_NAME, REFERENCED_TABLE_NAME FROM information_schema.KEY_COLUMN_USAGE '
+    . 'WHERE TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME IS NOT NULL'
+);
+foreach ($fk as $row) {
+    if ($row['TABLE_NAME'] !== $row['REFERENCED_TABLE_NAME'] && isset($parents[$row['TABLE_NAME']])) {
+        $parents[$row['TABLE_NAME']][$row['REFERENCED_TABLE_NAME']] = true;
+    }
+}
+$ordered = [];
+$visit = static function (string $table, array $path = []) use (&$visit, &$ordered, $parents): void {
+    if (in_array($table, $ordered, true)) {
+        return;
+    }
+    if (in_array($table, $path, true)) {
+        throw new RuntimeException('Foreign key melingkar: ' . implode(' -> ', [...$path, $table]));
+    }
+    foreach (array_keys($parents[$table] ?? []) as $parent) {
+        $visit($parent, [...$path, $table]);
+    }
+    $ordered[] = $table;
+};
+foreach ($tables as $table) {
+    $visit($table);
+}
+$tables = $ordered;
+
 foreach ($tables as $table) {
     $create = $db->query("SHOW CREATE TABLE `{$table}`")->fetch_row()[1];
     // Kompatibel dengan MariaDB/MySQL lama di shared hosting.

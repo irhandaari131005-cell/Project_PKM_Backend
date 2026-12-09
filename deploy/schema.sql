@@ -1,7 +1,22 @@
--- Skema database PKM backend (tanpa data). Dibuat oleh deploy/dump-schema.php pada 2026-12-04 14:37:17
+-- Skema database PKM backend (tanpa data). Dibuat oleh deploy/dump-schema.php pada 2026-12-09 14:05:07
 -- Import ke database KOSONG lewat phpMyAdmin (tab Import).
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
+
+DROP TABLE IF EXISTS `users`;
+CREATE TABLE `users` (
+  `id_user` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `username` varchar(100) NOT NULL,
+  `nama` varchar(100) NOT NULL,
+  `password` varchar(255) NOT NULL,
+  `sn` varchar(50) DEFAULT NULL,
+  `type` varchar(15) DEFAULT NULL,
+  `created_date` datetime DEFAULT NULL,
+  `update_date` datetime DEFAULT NULL,
+  PRIMARY KEY (`id_user`),
+  UNIQUE KEY `uniq_users_username` (`username`),
+  UNIQUE KEY `uniq_users_sn` (`sn`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `absensi`;
 CREATE TABLE `absensi` (
@@ -18,6 +33,26 @@ CREATE TABLE `absensi` (
   KEY `idx_tanggal` (`tanggal`),
   KEY `idx_absensi_sn` (`sn`),
   CONSTRAINT `fk_absensi_user` FOREIGN KEY (`id_user`) REFERENCES `users` (`id_user`) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP TABLE IF EXISTS `guru`;
+CREATE TABLE `guru` (
+  `id_user` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nama` varchar(100) NOT NULL,
+  `type` varchar(15) DEFAULT NULL,
+  `created_date` datetime DEFAULT NULL,
+  `sn` varchar(100) DEFAULT NULL,
+  `update_date` datetime DEFAULT NULL,
+  `status` varchar(15) NOT NULL,
+  `tempat_lahir` varchar(100) DEFAULT NULL,
+  `tanggal_lahir` date DEFAULT NULL,
+  `alamat` varchar(255) DEFAULT NULL,
+  `no_telp` varchar(20) DEFAULT NULL,
+  `foto` varchar(100) DEFAULT NULL,
+  `nip` varchar(30) DEFAULT NULL,
+  `mata_pelajaran` varchar(100) DEFAULT NULL,
+  PRIMARY KEY (`id_user`),
+  UNIQUE KEY `uniq_guru_nip` (`nip`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `ekstrakurikuler`;
@@ -51,24 +86,17 @@ CREATE TABLE `ekstrakurikuler_foto` (
   CONSTRAINT `ekstrakurikuler_foto_id_ekstrakurikuler_foreign` FOREIGN KEY (`id_ekstrakurikuler`) REFERENCES `ekstrakurikuler` (`id_ekstrakurikuler`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-DROP TABLE IF EXISTS `guru`;
-CREATE TABLE `guru` (
-  `id_user` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
-  `nama` varchar(100) NOT NULL,
-  `type` varchar(15) DEFAULT NULL,
-  `created_date` datetime DEFAULT NULL,
-  `sn` varchar(100) DEFAULT NULL,
-  `update_date` datetime DEFAULT NULL,
-  `status` varchar(15) NOT NULL,
-  `tempat_lahir` varchar(100) DEFAULT NULL,
-  `tanggal_lahir` date DEFAULT NULL,
-  `alamat` varchar(255) DEFAULT NULL,
-  `no_telp` varchar(20) DEFAULT NULL,
-  `foto` varchar(100) DEFAULT NULL,
-  `nip` varchar(30) DEFAULT NULL,
-  `mata_pelajaran` varchar(100) DEFAULT NULL,
-  PRIMARY KEY (`id_user`),
-  UNIQUE KEY `uniq_guru_nip` (`nip`)
+DROP TABLE IF EXISTS `kelas`;
+CREATE TABLE `kelas` (
+  `id_kelas` int NOT NULL AUTO_INCREMENT,
+  `nama_kelas` varchar(100) NOT NULL,
+  `id_jurusan` int DEFAULT NULL,
+  `tahun_ajaran` date DEFAULT NULL,
+  `status` varchar(100) DEFAULT NULL,
+  `id_wali_kelas` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  PRIMARY KEY (`id_kelas`),
+  UNIQUE KEY `uniq_kelas_wali_kelas` (`id_wali_kelas`),
+  CONSTRAINT `kelas_id_wali_kelas_foreign` FOREIGN KEY (`id_wali_kelas`) REFERENCES `guru` (`id_user`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `jadwal`;
@@ -88,19 +116,6 @@ CREATE TABLE `jadwal` (
   KEY `idx_jadwal_guru_hari` (`id_guru`,`hari`),
   CONSTRAINT `jadwal_id_guru_foreign` FOREIGN KEY (`id_guru`) REFERENCES `guru` (`id_user`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `jadwal_id_kelas_foreign` FOREIGN KEY (`id_kelas`) REFERENCES `kelas` (`id_kelas`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-DROP TABLE IF EXISTS `kelas`;
-CREATE TABLE `kelas` (
-  `id_kelas` int NOT NULL AUTO_INCREMENT,
-  `nama_kelas` varchar(100) NOT NULL,
-  `id_jurusan` int DEFAULT NULL,
-  `tahun_ajaran` date DEFAULT NULL,
-  `status` varchar(100) DEFAULT NULL,
-  `id_wali_kelas` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  PRIMARY KEY (`id_kelas`),
-  UNIQUE KEY `uniq_kelas_wali_kelas` (`id_wali_kelas`),
-  CONSTRAINT `kelas_id_wali_kelas_foreign` FOREIGN KEY (`id_wali_kelas`) REFERENCES `guru` (`id_user`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DROP TABLE IF EXISTS `migrations`;
@@ -138,21 +153,6 @@ CREATE TABLE `siswa` (
   KEY `siswa_id_kelas_foreign` (`id_kelas`),
   CONSTRAINT `fk_siswa_users` FOREIGN KEY (`id_user`) REFERENCES `users` (`id_user`),
   CONSTRAINT `siswa_id_kelas_foreign` FOREIGN KEY (`id_kelas`) REFERENCES `kelas` (`id_kelas`) ON DELETE SET NULL ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-DROP TABLE IF EXISTS `users`;
-CREATE TABLE `users` (
-  `id_user` varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
-  `username` varchar(100) NOT NULL,
-  `nama` varchar(100) NOT NULL,
-  `password` varchar(255) NOT NULL,
-  `sn` varchar(50) DEFAULT NULL,
-  `type` varchar(15) DEFAULT NULL,
-  `created_date` datetime DEFAULT NULL,
-  `update_date` datetime DEFAULT NULL,
-  PRIMARY KEY (`id_user`),
-  UNIQUE KEY `uniq_users_username` (`username`),
-  UNIQUE KEY `uniq_users_sn` (`sn`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `migrations` (`version`, `class`, `group`, `namespace`, `time`, `batch`) VALUES ('2026-10-15-000001', 'App\\Database\\Migrations\\CreateAbsensi', 'default', 'App', '1792074000', '1');
